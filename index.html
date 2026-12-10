@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+
+{% block title %}Upcoming College Events — CampusPulse{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div class="container hero-inner">
+        <div class="hero-copy">
+            <span class="eyebrow">Campus Activities &amp; Registrations</span>
+            <h1>Discover, Join &amp; Lead College Events</h1>
+            <p>
+                Explore hackathons, technical workshops, cultural nights, seminars, and varsity
+                tournaments across campus &mdash; reserve your seat in one click.
+            </p>
+            <div class="hero-cta">
+                <a href="#events-directory" class="btn btn-primary">Browse Upcoming Events</a>
+                {% if not current_user.is_authenticated %}
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-light">Create Student Account</a>
+                {% else %}
+                    <a href="{{ url_for('event.my_events') }}" class="btn btn-light">View My Registrations</a>
+                {% endif %}
+            </div>
+        </div>
+        <div class="hero-summary-card">
+            <div class="hero-stat">
+                <span class="hero-stat-value" id="hero-event-count">{{ events|length }}</span>
+                <span class="hero-stat-label">Events Available</span>
+            </div>
+            <div class="hero-stat">
+                <span class="hero-stat-value">{{ categories|length }}</span>
+                <span class="hero-stat-label">Campus Categories</span>
+            </div>
+            <div class="hero-stat">
+                <span class="hero-stat-value">1-Click</span>
+                <span class="hero-stat-label">Instant Seat Lock</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section id="events-directory" class="container section-block">
+    <div class="filter-panel">
+        <form id="event-filter-form" method="GET" action="{{ url_for('event.index') }}" class="filter-form">
+            <div class="filter-field filter-search">
+                <label for="search-input">Search Events</label>
+                <input
+                    type="search"
+                    id="search-input"
+                    name="q"
+                    value="{{ filters.get('q', '') }}"
+                    placeholder="Search title, venue, organizer, or topic..."
+                    autocomplete="off"
+                >
+            </div>
+
+            <div class="filter-field">
+                <label for="category-filter">Category</label>
+                <select id="category-filter" name="category">
+                    <option value="">All Categories</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat }}" {% if filters.get('category') == cat %}selected{% endif %}>
+                            {{ cat }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+
+            <div class="filter-field">
+                <label for="date-from">From Date</label>
+                <input
+                    type="date"
+                    id="date-from"
+                    name="date_from"
+                    value="{{ filters.get('date_from', '') }}"
+                >
+            </div>
+
+            <div class="filter-field">
+                <label for="date-to">To Date</label>
+                <input
+                    type="date"
+                    id="date-to"
+                    name="date_to"
+                    value="{{ filters.get('date_to', '') }}"
+                >
+            </div>
+
+            <div class="filter-field">
+                <label for="status-filter">Status</label>
+                <select id="status-filter" name="status">
+                    <option value="active" {% if filters.get('status', 'active') == 'active' %}selected{% endif %}>
+                        Upcoming &amp; Ongoing
+                    </option>
+                    <option value="all" {% if filters.get('status') == 'all' %}selected{% endif %}>
+                        All Events
+                    </option>
+                    <option value="completed" {% if filters.get('status') == 'completed' %}selected{% endif %}>
+                        Completed
+                    </option>
+                </select>
+            </div>
+
+            <div class="filter-actions">
+                <button type="submit" class="btn btn-primary btn-sm">Apply</button>
+                <button type="button" id="reset-filters-btn" class="btn btn-outline btn-sm">Reset</button>
+            </div>
+        </form>
+
+        <div class="category-pills" role="group" aria-label="Quick category filter">
+            <button
+                type="button"
+                class="pill-btn {% if not filters.get('category') %}is-active{% endif %}"
+                data-category-pill=""
+            >
+                All
+            </button>
+            {% for cat in categories %}
+                <button
+                    type="button"
+                    class="pill-btn {% if filters.get('category') == cat %}is-active{% endif %}"
+                    data-category-pill="{{ cat }}"
+                >
+                    {{ cat }}
+                </button>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="section-header">
+        <div>
+            <h2>Events Directory</h2>
+            <p class="muted" id="results-summary">
+                Showing <strong>{{ events|length }}</strong> event{% if events|length != 1 %}s{% endif %}
+            </p>
+        </div>
+    </div>
+
+    <div id="events-grid" class="events-grid">
+        {% if events %}
+            {% for event in events %}
+                <article class="event-card">
+                    <div class="event-card-top">
+                        <div class="badge-row">
+                            <span class="badge badge-category badge-{{ event.category|lower }}">{{ event.category }}</span>
+                            {% if event.is_featured %}
+                                <span class="badge badge-featured">Featured</span>
+                            {% endif %}
+                            {% if event.user_reg_status in ('confirmed', 'waitlisted') %}
+                                <span class="badge badge-status-{{ event.user_reg_status }}">
+                                    {{ event.user_reg_status|capitalize }}
+                                </span>
+                            {% endif %}
+                        </div>
+                        <h3 class="event-card-title">
+                            <a href="{{ url_for('event.event_detail', event_id=event.id) }}">{{ event.title }}</a>
+                        </h3>
+                        <p class="event-card-desc">
+                            {{ event.description[:135] }}{% if event.description|length > 135 %}&hellip;{% endif %}
+                        </p>
+                    </div>
+
+                    <div class="event-card-meta">
+                        <div class="meta-item">
+                            <span class="meta-label">Date</span>
+                            <span>{{ event.event_date_display }} &bull; {{ event.start_time_display }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Venue</span>
+                            <span>{{ event.venue }}</span>
+                        </div>
+                        <div class="meta-item">
+                            <span class="meta-label">Host</span>
+                            <span>{{ event.organizer }}</span>
+                        </div>
+                    </div>
+
+                    <div class="event-card-footer">
+                        <div class="capacity-wrap">
+                            <div class="capacity-text">
+                                <span>{{ event.confirmed_count }}/{{ event.max_capacity }} registered</span>
+                                <span class="{% if event.is_full %}text-warning{% else %}text-success{% endif %}">
+                                    {% if event.is_full %}Waitlist open{% else %}{{ event.seats_left }} left{% endif %}
+                                </span>
+                            </div>
+                            <div class="progress-bar">
+                                <div class="progress-fill" style="width: {{ event.occupancy_pct }}%"></div>
+                            </div>
+                        </div>
+                        <a href="{{ url_for('event.event_detail', event_id=event.id) }}" class="btn btn-primary btn-block">
+                            {% if event.user_reg_status in ('confirmed', 'waitlisted') %}
+                                View Registration
+                            {% else %}
+                                View Details &amp; Register
+                            {% endif %}
+                        </a>
+                    </div>
+                </article>
+            {% endfor %}
+        {% else %}
+            <div class="empty-state">
+                <h3>No matching events found</h3>
+                <p>Try clearing your search filters or selecting another category.</p>
+                <a href="{{ url_for('event.index') }}" class="btn btn-outline">Show All Events</a>
+            </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

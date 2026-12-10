@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+
+{% block title %}Sign In — CampusPulse{% endblock %}
+
+{% block content %}
+<section class="container auth-section">
+    <div class="auth-card card">
+        <div class="auth-header">
+            <span class="eyebrow">Student &amp; Admin Portal</span>
+            <h1>Sign In to CampusPulse</h1>
+            <p class="muted">Access event registrations, passes, or the admin management panel.</p>
+        </div>
+
+        <form action="{{ url_for('auth.login') }}" method="POST" class="auth-form" data-validate-form novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <input type="hidden" name="next" value="{{ next_url }}">
+
+            <div class="form-group">
+                <label for="login-email">College Email Address</label>
+                <input
+                    type="email"
+                    id="login-email"
+                    name="email"
+                    value="{{ email }}"
+                    placeholder="you@college.edu"
+                    required
+                    autocomplete="email"
+                >
+                <span class="field-error" data-error-for="login-email"></span>
+            </div>
+
+            <div class="form-group">
+                <label for="login-password">Password</label>
+                <div class="password-wrap">
+                    <input
+                        type="password"
+                        id="login-password"
+                        name="password"
+                        placeholder="Enter your password"
+                        required
+                        minlength="6"
+                        autocomplete="current-password"
+                    >
+                    <button type="button" class="toggle-password" data-toggle-password="login-password">
+                        Show
+                    </button>
+                </div>
+                <span class="field-error" data-error-for="login-password"></span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg">Sign In</button>
+        </form>
+
+        <div class="auth-footer">
+            <p>New to CampusPulse? <a href="{{ url_for('auth.register') }}">Create a student account</a></p>
+        </div>
+
+        <div class="demo-credentials">
+            <strong>Seeded Demo Accounts (from <code>schema.sql</code>)</strong>
+            <ul>
+                <li><span>Admin:</span> <code>admin@college.edu</code> / <code>Admin@123</code></li>
+                <li><span>Student:</span> <code>aarav.sharma@college.edu</code> / <code>Student@123</code></li>
+            </ul>
+        </div>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}My Events — CampusPulse{% endblock %}
+
+{% block content %}
+<section class="container section-block">
+    <div class="page-header">
+        <div>
+            <span class="eyebrow">Student Dashboard</span>
+            <h1>My Registered Events</h1>
+            <p class="muted">
+                Signed in as <strong>{{ current_user.name }}</strong>
+                {% if current_user.student_id %}&bull; ID: {{ current_user.student_id }}{% endif %}
+                {% if current_user.department %}&bull; {{ current_user.department }}{% endif %}
+            </p>
+        </div>
+        <a href="{{ url_for('event.index') }}" class="btn btn-primary">Explore More Events</a>
+    </div>
+
+    <div class="stats-grid stats-grid-4">
+        <div class="stat-card card">
+            <span class="stat-label">Total Registrations</span>
+            <strong class="stat-value">{{ counts.get('total_count', 0) }}</strong>
+        </div>
+        <div class="stat-card card">
+            <span class="stat-label">Confirmed Seats</span>
+            <strong class="stat-value text-success">{{ counts.get('confirmed_count', 0) }}</strong>
+        </div>
+        <div class="stat-card card">
+            <span class="stat-label">Waitlisted</span>
+            <strong class="stat-value text-warning">{{ counts.get('waitlisted_count', 0) }}</strong>
+        </div>
+        <div class="stat-card card">
+            <span class="stat-label">Cancelled</span>
+            <strong class="stat-value muted">{{ counts.get('cancelled_count', 0) }}</strong>
+        </div>
+    </div>
+
+    <div class="tab-bar">
+        <a href="{{ url_for('event.my_events', status='all') }}" class="tab-link {% if status_filter == 'all' %}is-active{% endif %}">All</a>
+        <a href="{{ url_for('event.my_events', status='confirmed') }}" class="tab-link {% if status_filter == 'confirmed' %}is-active{% endif %}">Confirmed</a>
+        <a href="{{ url_for('event.my_events', status='waitlisted') }}" class="tab-link {% if status_filter == 'waitlisted' %}is-active{% endif %}">Waitlisted</a>
+        <a href="{{ url_for('event.my_events', status='cancelled') }}" class="tab-link {% if status_filter == 'cancelled' %}is-active{% endif %}">Cancelled</a>
+    </div>
+
+    {% if registrations %}
+        <div class="registrations-list">
+            {% for item in registrations %}
+                <article class="registration-item card">
+                    <div class="registration-item-main">
+                        <div class="badge-row">
+                            <span class="badge badge-category badge-{{ item.category|lower }}">{{ item.category }}</span>
+                            <span class="badge badge-status-{{ item.registration_status }}">
+                                {{ item.registration_status|capitalize }}
+                            </span>
+                            <span class="muted small-text">Pass #{{ item.registration_id }}</span>
+                        </div>
+                        <h3>
+                            <a href="{{ url_for('event.event_detail', event_id=item.event_id) }}">{{ item.title }}</a>
+                        </h3>
+                        <p class="reg-meta">
+                            {{ item.event_date_display }} &bull; {{ item.start_time_display }} &ndash; {{ item.end_time_display }}
+                            &bull; {{ item.venue }}
+                        </p>
+                        <p class="muted small-text">
+                            Organizer: {{ item.organizer }} &bull; Registered on {{ item.registered_at_display }}
+                            {% if item.notes %} &bull; Note: <em>{{ item.notes }}</em>{% endif %}
+                        </p>
+                    </div>
+
+                    <div class="registration-item-actions">
+                        <a href="{{ url_for('event.event_detail', event_id=item.event_id) }}" class="btn btn-outline btn-sm">
+                            Event Details
+                        </a>
+                        {% if item.registration_status in ('confirmed', 'waitlisted') %}
+                            <form
+                                action="{{ url_for('event.cancel_registration', event_id=item.event_id) }}"
+                                method="POST"
+                                data-confirm-message="Are you sure you want to cancel your registration for {{ item.title }}?"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="next" value="{{ url_for('event.my_events', status=status_filter) }}">
+                                <button type="submit" class="btn btn-danger-outline btn-sm">Cancel</button>
+                            </form>
+                        {% else %}
+                            <form action="{{ url_for('event.register_for_event', event_id=item.event_id) }}" method="POST">
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <button type="submit" class="btn btn-primary btn-sm">Re-register</button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </article>
+            {% endfor %}
+        </div>
+    {% else %}
+        <div class="empty-state card">
+            <h3>No registrations in this view</h3>
+            <p>Browse the campus event directory to reserve your spot at upcoming events.</p>
+            <a href="{{ url_for('event.index') }}" class="btn btn-primary">Discover Events</a>
+        </div>
+    {% endif %}
+</section>
+{% endblock %}

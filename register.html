@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+
+{% block title %}Student Sign Up — CampusPulse{% endblock %}
+
+{% block content %}
+<section class="container auth-section">
+    <div class="auth-card auth-card-wide card">
+        <div class="auth-header">
+            <span class="eyebrow">Student Account</span>
+            <h1>Create Your Account</h1>
+            <p class="muted">Register once to join hackathons, workshops, seminars, and cultural events.</p>
+        </div>
+
+        <form action="{{ url_for('auth.register') }}" method="POST" class="auth-form" data-validate-form novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+            <div class="form-grid-2">
+                <div class="form-group">
+                    <label for="reg-full-name">Full Name *</label>
+                    <input
+                        type="text"
+                        id="reg-full-name"
+                        name="full_name"
+                        value="{{ form_data.full_name }}"
+                        placeholder="e.g., Aarav Sharma"
+                        required
+                        minlength="2"
+                    >
+                    <span class="field-error" data-error-for="reg-full-name"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg-email">College Email *</label>
+                    <input
+                        type="email"
+                        id="reg-email"
+                        name="email"
+                        value="{{ form_data.email }}"
+                        placeholder="name@college.edu"
+                        required
+                    >
+                    <span class="field-error" data-error-for="reg-email"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg-student-id">Student Roll / ID *</label>
+                    <input
+                        type="text"
+                        id="reg-student-id"
+                        name="student_id"
+                        value="{{ form_data.student_id }}"
+                        placeholder="e.g., CS2025042"
+                        required
+                        minlength="3"
+                    >
+                    <span class="field-error" data-error-for="reg-student-id"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg-department">Department *</label>
+                    <select id="reg-department" name="department" required>
+                        <option value="">Select department</option>
+                        {% set departments = [
+                            'Computer Science',
+                            'Information Technology',
+                            'Electronics & Comm.',
+                            'Mechanical Engineering',
+                            'Civil Engineering',
+                            'Business Administration',
+                            'Arts & Humanities',
+                            'Sciences'
+                        ] %}
+                        {% for dept in departments %}
+                            <option value="{{ dept }}" {% if form_data.department == dept %}selected{% endif %}>
+                                {{ dept }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <span class="field-error" data-error-for="reg-department"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg-year">Year of Study *</label>
+                    <select id="reg-year" name="year_of_study" required>
+                        <option value="">Select year</option>
+                        {% for yr in ['1st Year', '2nd Year', '3rd Year', '4th Year', 'Postgraduate'] %}
+                            <option value="{{ yr }}" {% if form_data.year_of_study == yr %}selected{% endif %}>
+                                {{ yr }}
+                            </option>
+                        {% endfor %}
+                    </select>
+                    <span class="field-error" data-error-for="reg-year"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg-phone">Phone Number (Optional)</label>
+                    <input
+                        type="tel"
+                        id="reg-phone"
+                        name="phone"
+                        value="{{ form_data.phone }}"
+                        placeholder="+91 98765 43210"
+                    >
+                    <span class="field-error" data-error-for="reg-phone"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg-password">Password * (min 8 characters)</label>
+                    <div class="password-wrap">
+                        <input
+                            type="password"
+                            id="reg-password"
+                            name="password"
+                            placeholder="Create a strong password"
+                            required
+                            minlength="8"
+                        >
+                        <button type="button" class="toggle-password" data-toggle-password="reg-password">
+                            Show
+                        </button>
+                    </div>
+                    <span class="field-error" data-error-for="reg-password"></span>
+                </div>
+
+                <div class="form-group">
+                    <label for="reg-confirm-password">Confirm Password *</label>
+                    <div class="password-wrap">
+                        <input
+                            type="password"
+                            id="reg-confirm-password"
+                            name="confirm_password"
+                            placeholder="Re-enter password"
+                            required
+                            minlength="8"
+                            data-match="reg-password"
+                        >
+                        <button type="button" class="toggle-password" data-toggle-password="reg-confirm-password">
+                            Show
+                        </button>
+                    </div>
+                    <span class="field-error" data-error-for="reg-confirm-password"></span>
+                </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-block btn-lg">Create Student Account</button>
+        </form>
+
+        <div class="auth-footer">
+            <p>Already have an account? <a href="{{ url_for('auth.login') }}">Sign in here</a></p>
+        </div>
+    </div>
+</section>
+{% endblock %}

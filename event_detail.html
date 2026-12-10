@@ -1,0 +1,173 @@
+{% extends "base.html" %}
+
+{% block title %}{{ event.title }} — CampusPulse{% endblock %}
+
+{% block content %}
+<section class="container section-block">
+    <nav class="breadcrumb" aria-label="Breadcrumb">
+        <a href="{{ url_for('event.index') }}">&larr; Back to All Events</a>
+    </nav>
+
+    <div class="detail-layout">
+        <article class="detail-main card">
+            <div class="badge-row">
+                <span class="badge badge-category badge-{{ event.category|lower }}">{{ event.category }}</span>
+                <span class="badge badge-event-{{ event.status }}">{{ event.status|capitalize }}</span>
+                {% if event.is_featured %}
+                    <span class="badge badge-featured">Featured Event</span>
+                {% endif %}
+            </div>
+
+            <h1 class="detail-title">{{ event.title }}</h1>
+            <p class="detail-organizer">Organized by <strong>{{ event.organizer }}</strong></p>
+
+            <div class="detail-facts">
+                <div class="fact-box">
+                    <span class="fact-label">Event Date</span>
+                    <strong class="fact-value">{{ event.event_date_display }}</strong>
+                </div>
+                <div class="fact-box">
+                    <span class="fact-label">Schedule</span>
+                    <strong class="fact-value">{{ event.start_time_display }} &ndash; {{ event.end_time_display }}</strong>
+                </div>
+                <div class="fact-box">
+                    <span class="fact-label">Venue</span>
+                    <strong class="fact-value">{{ event.venue }}</strong>
+                </div>
+                <div class="fact-box">
+                    <span class="fact-label">Registration Closes</span>
+                    <strong class="fact-value">
+                        {{ event.registration_deadline_display or 'Until event starts' }}
+                    </strong>
+                </div>
+            </div>
+
+            <div class="detail-description">
+                <h2>About This Event</h2>
+                <p>{{ event.description }}</p>
+            </div>
+        </article>
+
+        <aside class="detail-sidebar">
+            <div class="card registration-card" id="registration-card" data-event-id="{{ event.id }}">
+                <h2>Event Registration</h2>
+
+                <div class="capacity-wrap capacity-large">
+                    <div class="capacity-text">
+                        <span>
+                            <strong id="detail-confirmed-count">{{ event.confirmed_count }}</strong>
+                            / {{ event.max_capacity }} seats filled
+                        </span>
+                        <span id="detail-seats-left" class="{% if event.is_full %}text-warning{% else %}text-success{% endif %}">
+                            {% if event.is_full %}Full (Waitlist available){% else %}{{ event.seats_left }} seats available{% endif %}
+                        </span>
+                    </div>
+                    <div class="progress-bar">
+                        <div
+                            class="progress-fill"
+                            id="detail-progress-fill"
+                            style="width: {{ event.occupancy_pct }}%"
+                        ></div>
+                    </div>
+                    {% if event.waitlisted_count > 0 %}
+                        <small class="muted">{{ event.waitlisted_count }} student(s) currently on waitlist</small>
+                    {% endif %}
+                </div>
+
+                <div id="registration-action-area">
+                    {% if event.status not in ('upcoming', 'ongoing') %}
+                        <div class="status-box status-muted">
+                            <strong>Registration Closed</strong>
+                            <p>This event is currently marked as {{ event.status }}.</p>
+                        </div>
+                    {% elif event.deadline_passed %}
+                        <div class="status-box status-muted">
+                            <strong>Deadline Passed</strong>
+                            <p>The registration window for this event has closed.</p>
+                        </div>
+                    {% elif not current_user.is_authenticated %}
+                        <div class="status-box status-info">
+                            <strong>Sign in to register</strong>
+                            <p>Log in with your student account to reserve your seat in one click.</p>
+                        </div>
+                        <div class="stack-actions">
+                            <a
+                                href="{{ url_for('auth.login', next=url_for('event.event_detail', event_id=event.id)) }}"
+                                class="btn btn-primary btn-block"
+                            >
+                                Sign In to Register
+                            </a>
+                            <a
+                                href="{{ url_for('auth.register') }}"
+                                class="btn btn-outline btn-block"
+                            >
+                                Create Student Account
+                            </a>
+                        </div>
+                    {% elif user_registration and user_registration.status in ('confirmed', 'waitlisted') %}
+                        <div class="status-box status-{{ user_registration.status }}" id="user-reg-banner">
+                            <strong>
+                                Status: {{ user_registration.status|capitalize }}
+                            </strong>
+                            <p>
+                                {% if user_registration.status == 'confirmed' %}
+                                    Your seat is confirmed! View all your passes on your dashboard.
+                                {% else %}
+                                    You are on the waitlist and will be promoted automatically if a seat opens.
+                                {% endif %}
+                            </p>
+                            {% if user_registration.notes %}
+                                <small>Note: {{ user_registration.notes }}</small>
+                            {% endif %}
+                        </div>
+
+                        <div class="stack-actions">
+                            <a href="{{ url_for('event.my_events') }}" class="btn btn-outline btn-block">
+                                Go to My Events
+                            </a>
+                            <form
+                                action="{{ url_for('event.cancel_registration', event_id=event.id) }}"
+                                method="POST"
+                                class="js-cancel-form"
+                                data-confirm-message="Cancel your registration for {{ event.title }}?"
+                            >
+                                <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                                <input type="hidden" name="next" value="{{ url_for('event.event_detail', event_id=event.id) }}">
+                                <button type="submit" class="btn btn-danger-outline btn-block">
+                                    Cancel Registration
+                                </button>
+                            </form>
+                        </div>
+                    {% else %}
+                        <form
+                            action="{{ url_for('event.register_for_event', event_id=event.id) }}"
+                            method="POST"
+                            id="one-click-register-form"
+                            class="js-register-form"
+                        >
+                            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+                            <div class="form-group">
+                                <label for="reg-notes">Optional Note (Team Name / Requirements)</label>
+                                <input
+                                    type="text"
+                                    id="reg-notes"
+                                    name="notes"
+                                    maxlength="255"
+                                    placeholder="e.g., Team Alpha, bringing laptop"
+                                >
+                            </div>
+                            <button type="submit" class="btn btn-primary btn-block btn-lg">
+                                {% if event.is_full %}
+                                    Join Waitlist (1-Click)
+                                {% else %}
+                                    Register Now (1-Click)
+                                {% endif %}
+                            </button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+        </aside>
+    </div>
+</section>
+{% endblock %}

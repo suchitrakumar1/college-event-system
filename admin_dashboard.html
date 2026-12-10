@@ -1,0 +1,284 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Dashboard — CampusPulse{% endblock %}
+
+{% block content %}
+<section class="container section-block">
+    <div class="page-header">
+        <div>
+            <span class="eyebrow">Administration</span>
+            <h1>Event Management Console</h1>
+            <p class="muted">Create, update, and monitor campus events and student participant rosters.</p>
+        </div>
+        <button type="button" class="btn btn-primary" id="open-create-event-btn">
+            + Create New Event
+        </button>
+    </div>
+
+    <div class="stats-grid stats-grid-4">
+        <div class="stat-card card">
+            <span class="stat-label">Total Events</span>
+            <strong class="stat-value">{{ stats.get('total_events', 0) }}</strong>
+        </div>
+        <div class="stat-card card">
+            <span class="stat-label">Upcoming &amp; Ongoing</span>
+            <strong class="stat-value text-primary">{{ stats.get('active_events', 0) }}</strong>
+        </div>
+        <div class="stat-card card">
+            <span class="stat-label">Confirmed Registrations</span>
+            <strong class="stat-value text-success">{{ stats.get('total_confirmed', 0) }}</strong>
+        </div>
+        <div class="stat-card card">
+            <span class="stat-label">Registered Students</span>
+            <strong class="stat-value">{{ stats.get('total_students', 0) }}</strong>
+        </div>
+    </div>
+
+    <div class="card table-card">
+        <div class="table-toolbar">
+            <h2>All Campus Events</h2>
+            <input
+                type="search"
+                id="admin-table-search"
+                class="table-search-input"
+                placeholder="Filter events by title, category, or venue..."
+            >
+        </div>
+
+        <div class="table-responsive">
+            <table class="data-table" id="admin-events-table">
+                <thead>
+                    <tr>
+                        <th>Event</th>
+                        <th>Category</th>
+                        <th>Date &amp; Time</th>
+                        <th>Venue</th>
+                        <th>Capacity</th>
+                        <th>Status</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% if events %}
+                        {% for event in events %}
+                            <tr data-search-text="{{ (event.title ~ ' ' ~ event.category ~ ' ' ~ event.venue ~ ' ' ~ event.organizer)|lower }}">
+                                <td>
+                                    <div class="table-event-title">
+                                        <a href="{{ url_for('event.event_detail', event_id=event.id) }}">{{ event.title }}</a>
+                                        {% if event.is_featured %}
+                                            <span class="badge badge-featured">Featured</span>
+                                        {% endif %}
+                                    </div>
+                                    <small class="muted">{{ event.organizer }}</small>
+                                </td>
+                                <td>
+                                    <span class="badge badge-category badge-{{ event.category|lower }}">{{ event.category }}</span>
+                                </td>
+                                <td>
+                                    <div>{{ event.event_date_display }}</div>
+                                    <small class="muted">{{ event.start_time_display }} &ndash; {{ event.end_time_display }}</small>
+                                </td>
+                                <td>{{ event.venue }}</td>
+                                <td>
+                                    <div><strong>{{ event.confirmed_count }}</strong> / {{ event.max_capacity }}</div>
+                                    {% if event.waitlisted_count > 0 %}
+                                        <small class="text-warning">{{ event.waitlisted_count }} waitlisted</small>
+                                    {% endif %}
+                                </td>
+                                <td>
+                                    <span class="badge badge-event-{{ event.status }}">{{ event.status|capitalize }}</span>
+                                </td>
+                                <td class="text-right">
+                                    <div class="table-actions">
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline btn-xs js-view-participants"
+                                            data-event-id="{{ event.id }}"
+                                        >
+                                            Participants
+                                        </button>
+                                        <a
+                                            href="{{ url_for('admin.export_participants_csv', event_id=event.id) }}"
+                                            class="btn btn-outline btn-xs"
+                                        >
+                                            CSV
+                                        </a>
+                                        <button
+                                            type="button"
+                                            class="btn btn-outline btn-xs js-edit-event"
+                                            data-event-id="{{ event.id }}"
+                                        >
+                                            Edit
+                                        </button>
+                                        <button
+                                            type="button"
+                                            class="btn btn-danger-outline btn-xs js-delete-event"
+                                            data-event-id="{{ event.id }}"
+                                            data-event-title="{{ event.title }}"
+                                        >
+                                            Delete
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    {% else %}
+                        <tr>
+                            <td colspan="7" class="text-center muted">No events created yet. Click &ldquo;+ Create New Event&rdquo; to add one.</td>
+                        </tr>
+                    {% endif %}
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- Create / Edit Event Modal -->
+<div class="modal-backdrop" id="event-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="event-modal-title">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-header">
+            <h2 id="event-modal-title">Create New Event</h2>
+            <button type="button" class="modal-close" data-close-modal="event-modal" aria-label="Close">&times;</button>
+        </div>
+        <form id="event-form" action="{{ url_for('admin.create_event') }}" method="POST" data-validate-form novalidate>
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <div class="form-grid-2">
+                    <div class="form-group form-span-2">
+                        <label for="evt-title">Event Title *</label>
+                        <input type="text" id="evt-title" name="title" required minlength="3" placeholder="e.g., Cloud Native Workshop">
+                        <span class="field-error" data-error-for="evt-title"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evt-category">Category *</label>
+                        <select id="evt-category" name="category" required>
+                            {% for cat in categories %}
+                                <option value="{{ cat }}">{{ cat }}</option>
+                            {% endfor %}
+                        </select>
+                        <span class="field-error" data-error-for="evt-category"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evt-status">Status *</label>
+                        <select id="evt-status" name="status" required>
+                            {% for st in statuses %}
+                                <option value="{{ st }}">{{ st|capitalize }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evt-date">Event Date *</label>
+                        <input type="date" id="evt-date" name="event_date" required>
+                        <span class="field-error" data-error-for="evt-date"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evt-capacity">Max Capacity *</label>
+                        <input type="number" id="evt-capacity" name="max_capacity" min="1" max="100000" value="100" required>
+                        <span class="field-error" data-error-for="evt-capacity"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evt-start">Start Time *</label>
+                        <input type="time" id="evt-start" name="start_time" required>
+                        <span class="field-error" data-error-for="evt-start"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evt-end">End Time *</label>
+                        <input type="time" id="evt-end" name="end_time" required>
+                        <span class="field-error" data-error-for="evt-end"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evt-venue">Venue *</label>
+                        <input type="text" id="evt-venue" name="venue" required placeholder="e.g., Main Auditorium">
+                        <span class="field-error" data-error-for="evt-venue"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evt-organizer">Organizer / Club *</label>
+                        <input type="text" id="evt-organizer" name="organizer" required placeholder="e.g., ACM Student Chapter">
+                        <span class="field-error" data-error-for="evt-organizer"></span>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="evt-deadline">Registration Deadline (Optional)</label>
+                        <input type="datetime-local" id="evt-deadline" name="registration_deadline">
+                    </div>
+
+                    <div class="form-group checkbox-group">
+                        <label class="checkbox-label">
+                            <input type="checkbox" id="evt-featured" name="is_featured" value="1">
+                            <span>Feature this event at the top of the directory</span>
+                        </label>
+                    </div>
+
+                    <div class="form-group form-span-2">
+                        <label for="evt-description">Description *</label>
+                        <textarea
+                            id="evt-description"
+                            name="description"
+                            rows="4"
+                            required
+                            minlength="10"
+                            placeholder="Provide agenda, prerequisites, and speaker details..."
+                        ></textarea>
+                        <span class="field-error" data-error-for="evt-description"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" data-close-modal="event-modal">Cancel</button>
+                <button type="submit" class="btn btn-primary" id="event-modal-submit">Create Event</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- Participants Modal -->
+<div class="modal-backdrop" id="participants-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="participants-modal-title">
+    <div class="modal-dialog modal-xl">
+        <div class="modal-header">
+            <div>
+                <h2 id="participants-modal-title">Event Participants</h2>
+                <p class="muted small-text" id="participants-modal-subtitle"></p>
+            </div>
+            <button type="button" class="modal-close" data-close-modal="participants-modal" aria-label="Close">&times;</button>
+        </div>
+        <div class="modal-body" id="participants-modal-body">
+            <p class="muted">Loading participant roster...</p>
+        </div>
+        <div class="modal-footer">
+            <a href="#" id="participants-export-link" class="btn btn-outline">Download CSV</a>
+            <button type="button" class="btn btn-primary" data-close-modal="participants-modal">Done</button>
+        </div>
+    </div>
+</div>
+
+<!-- Delete Confirmation Modal -->
+<div class="modal-backdrop" id="delete-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-header">
+            <h2 id="delete-modal-title">Delete Event</h2>
+            <button type="button" class="modal-close" data-close-modal="delete-modal" aria-label="Close">&times;</button>
+        </div>
+        <form id="delete-event-form" method="POST" action="">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <div class="modal-body">
+                <p>
+                    Are you sure you want to delete <strong id="delete-event-name"></strong>?
+                    This will permanently remove all associated registrations.
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-outline" data-close-modal="delete-modal">Cancel</button>
+                <button type="submit" class="btn btn-danger">Delete Event</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
